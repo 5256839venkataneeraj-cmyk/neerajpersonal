@@ -507,3 +507,45 @@
   text-align: center;
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
 }
+
+/* Smooth Explore -> Belt fade transition overlay */
+#explore-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(60% 55% at 18% 12%, rgba(40, 110, 255, 0.42), transparent 68%),
+    radial-gradient(65% 60% at 88% 88%, rgba(228, 24, 47, 0.28), transparent 70%),
+    #060b24;
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#explore-fade.is-on {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Smooth fade arrival for Home (#site) when coming from Belt or Radar */
+#site.on.from-page-fade {
+  animation: site-arrive-fade 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes site-arrive-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #explore-fade {
+    transition-duration: 0.08s;
+  }
+  #site.on.from-page-fade {
+    animation: none !important;
+  }
+}

@@ -84,7 +84,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:2;
   <div class="hang" aria-hidden="true"><i class="thread"></i><svg class="bug" viewBox="-582 -883 1165 1683"><use href="#emb-d"/></svg></div>
   <header class="top">
     <a class="brand" href="#home" aria-label="Neeraj Babu"><svg viewBox="30 -1000 7020 1010" role="img" aria-label="Neeraj Babu"><path fill="currentColor" d="M30.0 -1000.0V0.0H250.0V-450.0L430.0 0.0H650.0V-1000.0H430.0V-550.0L250.0 -1000.0ZM710.0 -1000.0V0.0H1270.0V-240.0H950.0V-400.0H1210.0V-620.0H950.0V-760.0H1270.0V-1000.0ZM1330.0 -1000.0V0.0H1890.0V-240.0H1570.0V-400.0H1830.0V-620.0H1570.0V-760.0H1890.0V-1000.0ZM1950.0 -1000.0V0.0H2190.0V-380.0H2240.0L2350.0 0.0H2590.0L2450.0 -460.0Q2570.0 -520.0 2570.0 -720.0Q2570.0 -1000.0 2350.0 -1000.0ZM2190.0 -780.0H2290.0Q2350.0 -780.0 2350.0 -680.0Q2350.0 -580.0 2290.0 -580.0H2190.0ZM2790.0 -1000.0 2650.0 0.0H2890.0L2910.0 -180.0H3050.0L3070.0 0.0H3310.0L3150.0 -1000.0ZM2940.0 -700.0H3020.0L3040.0 -380.0H2920.0ZM3550.0 -1000.0V-780.0H3710.0V-260.0Q3710.0 -200.0 3660.0 -200.0Q3610.0 -200.0 3610.0 -260.0V-400.0H3370.0V-280.0Q3370.0 10.0 3660.0 10.0Q3950.0 10.0 3950.0 -280.0V-1000.0ZM4330.0 -1000.0V0.0H4730.0Q4960.0 0.0 4960.0 -270.0Q4960.0 -460.0 4820.0 -520.0Q4930.0 -580.0 4930.0 -740.0Q4930.0 -1000.0 4730.0 -1000.0ZM4570.0 -800.0H4650.0Q4700.0 -800.0 4700.0 -700.0Q4700.0 -610.0 4650.0 -610.0H4570.0ZM4570.0 -410.0H4670.0Q4730.0 -410.0 4730.0 -300.0Q4730.0 -200.0 4670.0 -200.0H4570.0ZM5160.0 -1000.0 5020.0 0.0H5260.0L5280.0 -180.0H5420.0L5440.0 0.0H5680.0L5520.0 -1000.0ZM5310.0 -700.0H5390.0L5410.0 -380.0H5290.0ZM5740.0 -1000.0V0.0H6140.0Q6370.0 0.0 6370.0 -270.0Q6370.0 -460.0 6230.0 -520.0Q6340.0 -580.0 6340.0 -740.0Q6340.0 -1000.0 6140.0 -1000.0ZM5980.0 -800.0H6060.0Q6110.0 -800.0 6110.0 -700.0Q6110.0 -610.0 6060.0 -610.0H5980.0ZM5980.0 -410.0H6080.0Q6140.0 -410.0 6140.0 -300.0Q6140.0 -200.0 6080.0 -200.0H5980.0ZM6430.0 -1000.0V-280.0Q6430.0 10.0 6740.0 10.0Q7050.0 10.0 7050.0 -280.0V-1000.0H6810.0V-280.0Q6810.0 -200.0 6740.0 -200.0Q6670.0 -200.0 6670.0 -280.0V-1000.0Z"/></svg></a>
-    <nav><a href="#home" class="is-active" aria-current="page">Home</a><a href="./belt/index.html">Belt</a></nav>
+    <nav><a href="#home" class="is-active" aria-current="page">Home</a><a href="./belt/index.html">Belt</a><a href="./radar/index.html">Radar</a></nav>
   </header>
   <section class="hero">
     <p class="eyebrow">Welcome</p>
@@ -265,12 +265,33 @@ function build(){
 }
 })();
 </script>
+<div id="explore-fade" aria-hidden="true"></div>
 <script>
 (function(){
   var el=document.getElementById('hero-greeting');
-  if(!el)return;
-  var h=new Date().getHours();
-  el.textContent=h<12?'Good morning, Scholar':h<17?'Good afternoon, Scholar':'Good evening, Scholar';
+  if(el){
+    var h;
+    try{h=Number(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Kolkata',hour:'numeric',hour12:false}).format(new Date()))%24;}catch(_){h=new Date().getHours();}
+    el.textContent=h<12?'Good morning, Scholar':h<17?'Good afternoon, Scholar':'Good evening, Scholar';
+  }
+  var fade=document.getElementById('explore-fade');
+  var siteEl=document.getElementById('site');
+  var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  try{if(sessionStorage.getItem('fromExplore')==='1'){sessionStorage.removeItem('fromExplore');if(siteEl&&!reduce)siteEl.classList.add('from-page-fade');}}catch(_){}
+  window.addEventListener('pageshow',function(e){
+    if(e.persisted&&fade)fade.classList.remove('is-on');
+  });
+  document.querySelectorAll('a[href="./belt/index.html"],a[href="./radar/index.html"]').forEach(function(link){
+    link.addEventListener('click',function(e){
+      if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+      e.preventDefault();
+      var href=link.getAttribute('href');
+      try{sessionStorage.setItem('fromExplore','1');}catch(_){}
+      if(reduce||!fade){location.href=href;return;}
+      fade.classList.add('is-on');
+      setTimeout(function(){location.href=href;},430);
+    });
+  });
 })();
 </script>
 </body>
