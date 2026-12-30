@@ -3,6 +3,7 @@
 
   const CUSTOM_KEY = 'hackathon_radar_custom_events_v1';
   const API_URL_KEY = 'hackathon_radar_api_url_v1';
+  const PROD_API_URL = 'https://hackathon-radar-api-12wr.onrender.com';
 
   // Synced with Hackathonradar-main/config/interests.json
   const INTEREST_SYNONYMS = {
@@ -997,9 +998,12 @@
         wasCancelled = true;
         showToast('Scan cancelled');
       } else {
+        const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(apiBase);
         errBox.textContent = err.message && err.message.includes('already running')
           ? err.message
-          : `Could not reach live API at ${apiBase} (${err.message}). Make sure start-api.ps1 is running.`;
+          : isLocal
+          ? `Could not reach local API at ${apiBase} (${err.message}). Make sure start-api.ps1 is running.`
+          : `Could not reach live API at ${apiBase} (${err.message}). It may be waking up from sleep (~30–50s) — wait a moment and click Run fresh scan.`;
         errBox.hidden = false;
       }
     } finally {
@@ -1042,7 +1046,11 @@
         return '';
       }
     })();
-    const defaultApi = savedApi || (isLocalHost ? 'http://127.0.0.1:8000' : '');
+    const usableSavedApi =
+      savedApi && (!isLocalHost && /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(savedApi))
+        ? ''
+        : savedApi;
+    const defaultApi = usableSavedApi || (isLocalHost ? 'http://127.0.0.1:8000' : PROD_API_URL);
     const apiInputEl = document.getElementById('input-api-url');
     if (defaultApi && apiInputEl) apiInputEl.value = defaultApi;
     apiInputEl?.addEventListener('change', () => {
@@ -1206,21 +1214,29 @@
       });
     });
 
-    // No sample data: show empty state and auto-run a fresh live scan if backend is online
+    // No sample data: show empty state and auto-run a fresh live scan when backend is online
     applyLiveFilters();
     if (defaultApi) {
+      const emptyDesc = document.getElementById('empty-desc');
+      if (emptyDesc && !isLocalHost) {
+        emptyDesc.textContent = `Connecting to live API (${defaultApi}) — first wake-up can take ~30–50s…`;
+      }
       fetch(`${defaultApi.replace(/\/+$/, '')}/health`)
         .then((r) => {
           if (r.ok) {
             runScan();
-          } else {
-            const emptyDesc = document.getElementById('empty-desc');
-            if (emptyDesc) emptyDesc.textContent = `Backend at ${defaultApi} is not responding. Start hackathon-radar-api/start-api.ps1 and click "Run fresh scan".`;
+          } else if (emptyDesc) {
+            emptyDesc.textContent = isLocalHost
+              ? `Backend at ${defaultApi} is not responding. Start hackathon-radar-api/start-api.ps1 and click "Run fresh scan".`
+              : `Live API at ${defaultApi} returned ${r.status}. Wait a moment and click "Run fresh scan".`;
           }
         })
         .catch(() => {
-          const emptyDesc = document.getElementById('empty-desc');
-          if (emptyDesc) emptyDesc.textContent = `Start hackathon-radar-api/start-api.ps1 (port 8000) to fetch live hackathons, then click "Run fresh scan".`;
+          if (emptyDesc) {
+            emptyDesc.textContent = isLocalHost
+              ? `Start hackathon-radar-api/start-api.ps1 (port 8000) to fetch live hackathons, then click "Run fresh scan".`
+              : `Live API at ${defaultApi} is waking up or unreachable. Wait a few seconds and click "Run fresh scan".`;
+          }
         });
     }
   });
