@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neeraj Babu — Spidey Pulse Player</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../theme.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <svg class="web-bg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g stroke="#6a85b6" stroke-width="1" fill="none">
+      <line x1="500" y1="500" x2="500" y2="0" />
+      <line x1="500" y1="500" x2="853" y2="146" />
+      <line x1="500" y1="500" x2="1000" y2="500" />
+      <line x1="500" y1="500" x2="853" y2="853" />
+      <line x1="500" y1="500" x2="500" y2="1000" />
+      <line x1="500" y1="500" x2="146" y2="853" />
+      <line x1="500" y1="500" x2="0" y2="500" />
+      <line x1="500" y1="500" x2="146" y2="146" />
+      <polygon points="500,410 564,436 590,500 564,564 500,590 436,564 410,500 436,436" />
+      <polygon points="500,320 627,373 680,500 627,627 500,680 373,627 320,500 373,373" />
+      <polygon points="500,220 698,302 780,500 698,698 500,780 302,698 220,500 302,302" />
+      <polygon points="500,110 776,224 890,500 776,776 500,890 224,776 110,500 224,224" />
+      <polygon points="500,0 853,146 1000,500 853,853 500,1000 146,853 0,500 146,146" />
+    </g>
+  </svg>
+
+  <canvas id="glCanvas" aria-hidden="true"></canvas>
+
+  <div class="pulse-shell">
+    <header class="top">
+      <a class="brand" href="../index.html#home" aria-label="Neeraj Babu" data-fade-nav><svg viewBox="30 -1000 7020 1010" role="img" aria-label="Neeraj Babu"><path fill="currentColor" d="M30.0 -1000.0V0.0H250.0V-450.0L430.0 0.0H650.0V-1000.0H430.0V-550.0L250.0 -1000.0ZM710.0 -1000.0V0.0H1270.0V-240.0H950.0V-400.0H1210.0V-620.0H950.0V-760.0H1270.0V-1000.0ZM1330.0 -1000.0V0.0H1890.0V-240.0H1570.0V-400.0H1830.0V-620.0H1570.0V-760.0H1890.0V-1000.0ZM1950.0 -1000.0V0.0H2190.0V-380.0H2240.0L2350.0 0.0H2590.0L2450.0 -460.0Q2570.0 -520.0 2570.0 -720.0Q2570.0 -1000.0 2350.0 -1000.0ZM2190.0 -780.0H2290.0Q2350.0 -780.0 2350.0 -680.0Q2350.0 -580.0 2290.0 -580.0H2190.0ZM2790.0 -1000.0 2650.0 0.0H2890.0L2910.0 -180.0H3050.0L3070.0 0.0H3310.0L3150.0 -1000.0ZM2940.0 -700.0H3020.0L3040.0 -380.0H2920.0ZM3550.0 -1000.0V-780.0H3710.0V-260.0Q3710.0 -200.0 3660.0 -200.0Q3610.0 -200.0 3610.0 -260.0V-400.0H3370.0V-280.0Q3370.0 10.0 3660.0 10.0Q3950.0 10.0 3950.0 -280.0V-1000.0ZM4330.0 -1000.0V0.0H4730.0Q4960.0 0.0 4960.0 -270.0Q4960.0 -460.0 4820.0 -520.0Q4930.0 -580.0 4930.0 -740.0Q4930.0 -1000.0 4730.0 -1000.0ZM4570.0 -800.0H4650.0Q4700.0 -800.0 4700.0 -700.0Q4700.0 -610.0 4650.0 -610.0H4570.0ZM4570.0 -410.0H4670.0Q4730.0 -410.0 4730.0 -300.0Q4730.0 -200.0 4670.0 -200.0H4570.0ZM5160.0 -1000.0 5020.0 0.0H5260.0L5280.0 -180.0H5420.0L5440.0 0.0H5680.0L5520.0 -1000.0ZM5310.0 -700.0H5390.0L5410.0 -380.0H5290.0ZM5740.0 -1000.0V0.0H6140.0Q6370.0 0.0 6370.0 -270.0Q6370.0 -460.0 6230.0 -520.0Q6340.0 -580.0 6340.0 -740.0Q6340.0 -1000.0 6140.0 -1000.0ZM5980.0 -800.0H6060.0Q6110.0 -800.0 6110.0 -700.0Q6110.0 -610.0 6060.0 -610.0H5980.0ZM5980.0 -410.0H6080.0Q6140.0 -410.0 6140.0 -300.0Q6140.0 -200.0 6080.0 -200.0H5980.0ZM6430.0 -1000.0V-280.0Q6430.0 10.0 6740.0 10.0Q7050.0 10.0 7050.0 -280.0V-1000.0H6810.0V-280.0Q6810.0 -200.0 6740.0 -200.0Q6670.0 -200.0 6670.0 -280.0V-1000.0Z"/></svg></a>
+      <nav aria-label="Primary">
+        <a href="../index.html#home" data-fade-nav>Home</a>
+        <a href="../belt/index.html" data-fade-nav>Belt</a>
+        <a href="../radar/index.html" data-fade-nav>Radar</a>
+        <a href="./index.html" class="is-active" aria-current="page">Pulse</a>
+      </nav>
+    </header>
+
+    <main class="pulse-stage">
+      <div class="top-bar">
+        <input id="ytUrlInput" type="text" placeholder="Paste YouTube URL or Video ID..." />
+        <button id="loadYtBtn" type="button" class="pill-btn">Load Song</button>
+        <button id="syncAudioBtn" type="button" class="pill-btn secondary" title="Capture browser tab audio for real bass beat detection">Sync Tab Audio</button>
+      </div>
+
+      <div class="player-disc" id="playerDisc">
+        <div class="disc-header">
+          <svg class="spidey-emblem" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M32 18C28 18 25 21 25 25C25 28 27 30 27 33C27 37 29 41 32 41C35 41 37 37 37 33C37 30 39 28 39 25C39 21 36 18 32 18Z" fill="#ff1e42"/>
+            <path d="M26 23L14 10M25 26L10 21M26 30L11 36M28 34L16 50M38 23L50 10M39 26L54 21M38 30L53 36M36 34L48 50" stroke="#ff1e42" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
+          <div class="yt-badge">
+            <span class="yt-dot"></span>
+            <span>Spidey Pulse</span>
+          </div>
+        </div>
+
+        <div class="flip-clock" id="flipClock">
+          <div class="flip-card" id="m1">0</div>
+          <div class="flip-card" id="m2">0</div>
+          <div class="colon">:</div>
+          <div class="flip-card" id="s1">0</div>
+          <div class="flip-card" id="s2">0</div>
+        </div>
+
+        <div class="disc-footer">
+          <div class="controls-row">
+            <button type="button" class="ctrl-btn" id="shuffleBtn" title="Shuffle">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/>
+                <polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/>
+                <line x1="4" y1="4" x2="9" y2="9"/>
+              </svg>
+            </button>
+
+            <button type="button" class="ctrl-btn" id="prevBtn" title="Restart / Previous">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="19 20 9 12 19 4 19 20"/><rect x="5" y="4" width="2" height="16"/>
+              </svg>
+            </button>
+
+            <button type="button" class="play-btn" id="playPauseBtn" title="Play / Pause">
+              <svg id="playIcon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="6 4 20 12 6 20 6 4"/>
+              </svg>
+            </button>
+
+            <button type="button" class="ctrl-btn" id="nextBtn" title="Next Preset Track">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="5 4 15 12 5 20 5 4"/><rect x="17" y="4" width="2" height="16"/>
+              </svg>
+            </button>
+
+            <button type="button" class="ctrl-btn" id="loopBtn" title="Loop">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+                <polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+              </svg>
+            </button>
+          </div>
+
+          <div class="time-row">
+            <span id="currTime">00:00</span>
+            <div class="scrubber" id="scrubber">
+              <div class="scrubber-fill" id="scrubberFill"></div>
+            </div>
+            <span id="durTime">00:00</span>
+          </div>
+
+          <div class="track-title" id="trackTitle">Sunflower • Post Malone, Swae Lee</div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="yt-hidden-wrap">
+    <div id="ytPlayer"></div>
+  </div>
+  <div id="pulse-toast" class="pulse-toast" hidden></div>
+  <div id="explore-fade" aria-hidden="true"></div>
+  <script src="./app.js"></script>
+</body>
+</html>

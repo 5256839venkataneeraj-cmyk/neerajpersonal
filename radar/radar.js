@@ -1197,7 +1197,7 @@
     window.addEventListener('pageshow', (e) => {
       if (e.persisted && fade) fade.classList.remove('is-on');
     });
-    document.querySelectorAll('a[data-fade-nav], a.brand, a[href="../index.html#home"], a[href="../belt/index.html"]').forEach((link) => {
+    document.querySelectorAll('a[data-fade-nav], a.brand, a[href="../index.html#home"], a[href="../belt/index.html"], a[href="../pulse/index.html"]').forEach((link) => {
       link.addEventListener('click', (e) => {
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
