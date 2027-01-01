@@ -1046,11 +1046,15 @@
         return '';
       }
     })();
-    const usableSavedApi =
-      savedApi && (!isLocalHost && /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(savedApi))
-        ? ''
-        : savedApi;
-    const defaultApi = usableSavedApi || (isLocalHost ? 'http://127.0.0.1:8000' : PROD_API_URL);
+    const isStaleLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(savedApi);
+    if (isStaleLocal) {
+      try {
+        localStorage.removeItem(API_URL_KEY);
+      } catch {
+        // ignore storage errors
+      }
+    }
+    const defaultApi = (!isStaleLocal && savedApi) || PROD_API_URL;
     const apiInputEl = document.getElementById('input-api-url');
     if (defaultApi && apiInputEl) apiInputEl.value = defaultApi;
     apiInputEl?.addEventListener('change', () => {
@@ -1218,7 +1222,8 @@
     applyLiveFilters();
     if (defaultApi) {
       const emptyDesc = document.getElementById('empty-desc');
-      if (emptyDesc && !isLocalHost) {
+      const usingLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(defaultApi);
+      if (emptyDesc && !usingLocal) {
         emptyDesc.textContent = `Connecting to live API (${defaultApi}) — first wake-up can take ~30–50s…`;
       }
       fetch(`${defaultApi.replace(/\/+$/, '')}/health`)
@@ -1226,14 +1231,14 @@
           if (r.ok) {
             runScan();
           } else if (emptyDesc) {
-            emptyDesc.textContent = isLocalHost
+            emptyDesc.textContent = usingLocal
               ? `Backend at ${defaultApi} is not responding. Start hackathon-radar-api/start-api.ps1 and click "Run fresh scan".`
               : `Live API at ${defaultApi} returned ${r.status}. Wait a moment and click "Run fresh scan".`;
           }
         })
         .catch(() => {
           if (emptyDesc) {
-            emptyDesc.textContent = isLocalHost
+            emptyDesc.textContent = usingLocal
               ? `Start hackathon-radar-api/start-api.ps1 (port 8000) to fetch live hackathons, then click "Run fresh scan".`
               : `Live API at ${defaultApi} is waking up or unreachable. Wait a few seconds and click "Run fresh scan".`;
           }
