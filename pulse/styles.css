@@ -155,8 +155,8 @@ body {
 .player-disc {
   position: relative;
   z-index: 5;
-  width: min(410px, 84vw);
-  height: min(410px, 84vw);
+  width: min(460px, 90vw);
+  height: min(460px, 90vw);
   border-radius: 50%;
   background: var(--glass-bg);
   backdrop-filter: blur(22px) saturate(145%);
@@ -206,12 +206,127 @@ body {
   box-shadow: 0 0 8px #ff2a4b;
 }
 
+.clock-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: auto 0;
+  width: 100%;
+}
+
 .flip-clock {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: auto 0;
   perspective: 600px;
+}
+
+.clock-modes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.mode-chip {
+  background: transparent;
+  border: 0;
+  color: rgba(220, 230, 255, 0.65);
+  font: 600 10px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 6px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.mode-chip:hover {
+  color: #fff;
+}
+
+.mode-chip[aria-selected="true"] {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.85), rgba(124, 58, 237, 0.9));
+  color: #fff;
+  box-shadow: 0 0 12px rgba(168, 85, 247, 0.45);
+}
+
+.clock-sub {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+
+.preset-row,
+.timer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+}
+
+.mini-chip {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(220, 230, 255, 0.78);
+  font: 600 10px/1 var(--font-mono);
+  padding: 4px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.mini-chip:hover {
+  color: #fff;
+  border-color: rgba(168, 85, 247, 0.65);
+}
+
+.mini-chip.is-selected {
+  background: rgba(168, 85, 247, 0.28);
+  border-color: rgba(216, 180, 254, 0.75);
+  color: #f3e8ff;
+}
+
+.mini-btn {
+  background: rgba(168, 85, 247, 0.82);
+  border: 1px solid rgba(233, 199, 255, 0.42);
+  color: #fff;
+  font: 700 10px/1 var(--font-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.16s ease;
+}
+
+.mini-btn:hover {
+  transform: scale(1.04);
+  background: rgba(168, 85, 247, 0.96);
+}
+
+.mini-btn.ghost {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: rgba(235, 240, 255, 0.86);
+}
+
+.mini-btn.ghost:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.clock-ist-note {
+  font: 600 10.5px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(216, 180, 254, 0.85);
 }
 
 .flip-card {

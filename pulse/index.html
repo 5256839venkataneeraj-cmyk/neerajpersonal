@@ -61,12 +61,48 @@
           </div>
         </div>
 
-        <div class="flip-clock" id="flipClock">
-          <div class="flip-card" id="m1">0</div>
-          <div class="flip-card" id="m2">0</div>
-          <div class="colon">:</div>
-          <div class="flip-card" id="s1">0</div>
-          <div class="flip-card" id="s2">0</div>
+        <div class="clock-zone">
+          <div class="flip-clock" id="flipClock">
+            <div class="flip-card" id="m1">0</div>
+            <div class="flip-card" id="m2">0</div>
+            <div class="colon">:</div>
+            <div class="flip-card" id="s1">0</div>
+            <div class="flip-card" id="s2">0</div>
+          </div>
+
+          <div class="clock-modes" role="tablist" aria-label="Flip clock mode">
+            <button type="button" class="mode-chip" role="tab" data-clock-mode="song" aria-selected="true">Song</button>
+            <button type="button" class="mode-chip" role="tab" data-clock-mode="timer" aria-selected="false">Timer</button>
+            <button type="button" class="mode-chip" role="tab" data-clock-mode="stopwatch" aria-selected="false">Stop</button>
+            <button type="button" class="mode-chip" role="tab" data-clock-mode="clock" aria-selected="false">IST</button>
+          </div>
+
+          <div class="clock-sub" id="timerControls" hidden>
+            <div class="preset-row">
+              <button type="button" class="mini-chip" data-mins="5">5m</button>
+              <button type="button" class="mini-chip" data-mins="15">15m</button>
+              <button type="button" class="mini-chip is-selected" data-mins="25">25m</button>
+              <button type="button" class="mini-chip" data-mins="45">45m</button>
+              <button type="button" class="mini-chip" data-mins="60">60m</button>
+            </div>
+            <div class="timer-actions">
+              <button type="button" class="mini-btn" id="timerToggleBtn">Start</button>
+              <button type="button" class="mini-btn ghost" id="timerResetBtn">Reset</button>
+              <button type="button" class="mini-btn ghost" id="timerMinusBtn" title="Subtract 1 minute">−1m</button>
+              <button type="button" class="mini-btn ghost" id="timerPlusBtn" title="Add 1 minute">+1m</button>
+            </div>
+          </div>
+
+          <div class="clock-sub" id="swControls" hidden>
+            <div class="timer-actions">
+              <button type="button" class="mini-btn" id="swToggleBtn">Start</button>
+              <button type="button" class="mini-btn ghost" id="swResetBtn">Reset</button>
+            </div>
+          </div>
+
+          <div class="clock-sub clock-ist-note" id="istControls" hidden>
+            <span id="istDateNote">India Standard Time</span>
+          </div>
         </div>
 
         <div class="disc-footer">

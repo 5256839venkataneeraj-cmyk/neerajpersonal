@@ -337,6 +337,198 @@ function updateClockFromSeconds(sec) {
   setFlipDigit(digits.s2, str[4]);
 }
 
+function updateClockFromPair(left, right) {
+  const a = String(left).padStart(2, '0').slice(-2);
+  const b = String(right).padStart(2, '0').slice(-2);
+  setFlipDigit(digits.m1, a[0]);
+  setFlipDigit(digits.m2, a[1]);
+  setFlipDigit(digits.s1, b[0]);
+  setFlipDigit(digits.s2, b[1]);
+}
+
+// Flip clock modes: song | timer | stopwatch | clock (IST)
+let clockMode = 'song';
+let timerTotalSec = 25 * 60;
+let timerRemainSec = 25 * 60;
+let timerRunning = false;
+let timerEndAt = 0;
+
+let swElapsedSec = 0;
+let swRunning = false;
+let swStartAt = 0;
+let timerChimeFlare = 0;
+
+try {
+  const savedMins = Number(localStorage.getItem('pulse_timer_mins_v1'));
+  if (savedMins >= 1 && savedMins <= 99) {
+    timerTotalSec = savedMins * 60;
+    timerRemainSec = timerTotalSec;
+  }
+  const savedMode = localStorage.getItem('pulse_clock_mode_v1');
+  if (['song', 'timer', 'stopwatch', 'clock'].includes(savedMode)) {
+    clockMode = savedMode;
+  }
+} catch {
+  // ignore storage errors
+}
+
+function playGentleChime() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const now = ctx.currentTime;
+    [523.25, 659.25, 783.99].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.001, now + idx * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.11, now + idx * 0.16 + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.16 + 1.15);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.16);
+      osc.stop(now + idx * 0.16 + 1.2);
+    });
+  } catch {
+    // ignore autoplay audio errors
+  }
+}
+
+function syncModeUi() {
+  document.querySelectorAll('[data-clock-mode]').forEach((btn) => {
+    btn.setAttribute('aria-selected', String(btn.getAttribute('data-clock-mode') === clockMode));
+  });
+  const tBox = document.getElementById('timerControls');
+  const sBox = document.getElementById('swControls');
+  const iBox = document.getElementById('istControls');
+  if (tBox) tBox.hidden = clockMode !== 'timer';
+  if (sBox) sBox.hidden = clockMode !== 'stopwatch';
+  if (iBox) iBox.hidden = clockMode !== 'clock';
+
+  const tBtn = document.getElementById('timerToggleBtn');
+  if (tBtn) tBtn.textContent = timerRunning ? 'Pause' : 'Start';
+  const sBtn = document.getElementById('swToggleBtn');
+  if (sBtn) sBtn.textContent = swRunning ? 'Pause' : 'Start';
+
+  const mins = Math.round(timerTotalSec / 60);
+  document.querySelectorAll('.mini-chip[data-mins]').forEach((c) => {
+    c.classList.toggle('is-selected', Number(c.getAttribute('data-mins')) === mins);
+  });
+}
+
+function setClockMode(nextMode) {
+  clockMode = nextMode;
+  try {
+    localStorage.setItem('pulse_clock_mode_v1', nextMode);
+  } catch {
+    // ignore storage errors
+  }
+  syncModeUi();
+}
+
+document.querySelectorAll('[data-clock-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => setClockMode(btn.getAttribute('data-clock-mode')));
+});
+
+document.querySelectorAll('.mini-chip[data-mins]').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    const mins = Number(chip.getAttribute('data-mins'));
+    timerTotalSec = mins * 60;
+    timerRemainSec = timerTotalSec;
+    timerRunning = false;
+    try {
+      localStorage.setItem('pulse_timer_mins_v1', String(mins));
+    } catch {
+      // ignore storage errors
+    }
+    syncModeUi();
+    updateClockFromSeconds(timerRemainSec);
+  });
+});
+
+document.getElementById('timerToggleBtn')?.addEventListener('click', () => {
+  if (timerRunning) {
+    timerRemainSec = Math.max(0, Math.ceil((timerEndAt - Date.now()) / 1000));
+    timerRunning = false;
+  } else {
+    if (timerRemainSec <= 0) timerRemainSec = timerTotalSec;
+    timerEndAt = Date.now() + timerRemainSec * 1000;
+    timerRunning = true;
+  }
+  syncModeUi();
+});
+
+document.getElementById('timerResetBtn')?.addEventListener('click', () => {
+  timerRunning = false;
+  timerRemainSec = timerTotalSec;
+  syncModeUi();
+  updateClockFromSeconds(timerRemainSec);
+});
+
+function adjustTimerMinutes(delta) {
+  const nextMins = Math.min(99, Math.max(1, Math.round(timerTotalSec / 60) + delta));
+  timerTotalSec = nextMins * 60;
+  timerRemainSec = Math.min(99 * 60 + 59, Math.max(60, timerRemainSec + delta * 60));
+  if (timerRunning) {
+    timerEndAt = Date.now() + timerRemainSec * 1000;
+  }
+  try {
+    localStorage.setItem('pulse_timer_mins_v1', String(nextMins));
+  } catch {
+    // ignore storage errors
+  }
+  syncModeUi();
+  updateClockFromSeconds(timerRemainSec);
+}
+
+document.getElementById('timerMinusBtn')?.addEventListener('click', () => adjustTimerMinutes(-1));
+document.getElementById('timerPlusBtn')?.addEventListener('click', () => adjustTimerMinutes(1));
+
+document.getElementById('swToggleBtn')?.addEventListener('click', () => {
+  if (swRunning) {
+    swElapsedSec = Math.floor((Date.now() - swStartAt) / 1000);
+    swRunning = false;
+  } else {
+    swStartAt = Date.now() - swElapsedSec * 1000;
+    swRunning = true;
+  }
+  syncModeUi();
+});
+
+document.getElementById('swResetBtn')?.addEventListener('click', () => {
+  swRunning = false;
+  swElapsedSec = 0;
+  syncModeUi();
+  updateClockFromSeconds(0);
+});
+
+function getIstClockParts() {
+  try {
+    const d = new Date();
+    const hm = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(d);
+    const [hh, mm] = hm.split(':');
+    const dateNote = new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    }).format(d);
+    return { hh: Number(hh) % 24, mm: Number(mm), label: `${dateNote} · IST` };
+  } catch {
+    const d = new Date();
+    return { hh: d.getHours(), mm: d.getMinutes(), label: 'Local Time' };
+  }
+}
+
+syncModeUi();
+
 function extractYouTubeId(input) {
   const trimmed = input.trim();
   if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
@@ -457,6 +649,10 @@ function animate(ms) {
   const dt = lastFrameSec > 0 ? Math.min(0.05, Math.max(0.001, nowSec - lastFrameSec)) : 0.016;
   lastFrameSec = nowSec;
   computeBeat(nowSec, dt);
+  if (timerChimeFlare > 0.001) {
+    highEnergy = Math.max(highEnergy, timerChimeFlare);
+    timerChimeFlare *= Math.exp(-dt * 1.4);
+  }
 
   // Keep the circular glass sphere steady (no speaker-style pumping/scaling)
   playerDisc.style.transform = 'none';
@@ -486,12 +682,39 @@ function animate(ms) {
   if (player && typeof player.getCurrentTime === 'function') {
     const cur = player.getCurrentTime() || 0;
     const dur = player.getDuration() || 0;
-    updateClockFromSeconds(cur);
+    if (clockMode === 'song') {
+      updateClockFromSeconds(cur);
+    }
     document.getElementById('currTime').textContent = formatTime(cur);
     document.getElementById('durTime').textContent = formatTime(dur);
     if (dur > 0) {
       document.getElementById('scrubberFill').style.width = `${(cur / dur) * 100}%`;
     }
+  }
+
+  // Update active flip clock mode independently of song playback
+  if (clockMode === 'timer') {
+    if (timerRunning) {
+      const remain = Math.max(0, Math.ceil((timerEndAt - Date.now()) / 1000));
+      timerRemainSec = remain;
+      if (remain <= 0) {
+        timerRunning = false;
+        timerChimeFlare = 1.0;
+        syncModeUi();
+        playGentleChime();
+        showToast('Timer finished!');
+      }
+    }
+    updateClockFromSeconds(timerRemainSec);
+  } else if (clockMode === 'stopwatch') {
+    const elapsed = swRunning ? Math.floor((Date.now() - swStartAt) / 1000) : swElapsedSec;
+    swElapsedSec = elapsed;
+    updateClockFromSeconds(elapsed);
+  } else if (clockMode === 'clock') {
+    const ist = getIstClockParts();
+    updateClockFromPair(ist.hh, ist.mm);
+    const noteEl = document.getElementById('istDateNote');
+    if (noteEl && noteEl.textContent !== ist.label) noteEl.textContent = ist.label;
   }
 
   requestAnimationFrame(animate);
