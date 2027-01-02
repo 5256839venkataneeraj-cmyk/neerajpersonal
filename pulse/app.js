@@ -119,8 +119,9 @@ const fsSource = `#version 300 es
   uniform vec2 uRes;
   uniform vec2 uCenter;
   uniform float uTime;
-  uniform float uBeat;
-  uniform float uShockwave;
+  uniform float uOrbitAngle;
+  uniform float uSoundLevel;
+  uniform float uHigh;
   uniform float uRadiusPx;
   uniform vec3 uColor1;
   uniform vec3 uColor2;
@@ -131,26 +132,51 @@ const fsSource = `#version 300 es
     float dist = length(uv);
     float angle = atan(uv.y, uv.x);
 
-    float blendFactor = 0.5 + 0.5 * sin(angle + uTime * 0.75 + sin(angle * 3.0 - uTime) * 0.35);
-    vec3 baseGlowColor = mix(uColor1, uColor2, blendFactor);
-    baseGlowColor = mix(baseGlowColor, uAccent, uBeat * 0.35 * (0.5 + 0.5 * cos(angle * 2.0 - uTime * 2.0)));
+    // Position of the single orbiting point light source right on the sphere's rim
+    vec2 lightPos = vec2(cos(uOrbitAngle), sin(uOrbitAngle)) * uRadiusPx;
+    float dToLight = length(uv - lightPos);
 
+    // Smooth inverse-square-like falloff from the point light source
+    float rNorm = max(uRadiusPx, 1.0);
+    float ld = dToLight / rNorm;
+
+    // Hot white-tinted point core right at the light source
+    float core = exp(-(ld * ld) / 0.011) * (0.55 + 0.75 * uSoundLevel);
+
+    // Tight bright inner halo wrapping the glass edge around the point light
+    float nearHalo = exp(-ld / 0.24) * (0.42 + 0.52 * uSoundLevel);
+
+    // Soft wide atmospheric light spill from that point source (no harsh ring)
+    float wideSpill = exp(-ld / mix(0.45, 0.72, uHigh)) * (0.18 + 0.34 * uSoundLevel + 0.22 * uHigh);
+
+    // Gentle rim illumination strongest on the side facing the point light
+    vec2 rimDir = dist > 0.001 ? normalize(uv) : vec2(1.0, 0.0);
+    vec2 lightDir = vec2(cos(uOrbitAngle), sin(uOrbitAngle));
+    float facing = 0.5 + 0.5 * dot(rimDir, lightDir);
     float ringDist = abs(dist - uRadiusPx);
-    float rimThickness = mix(5.0, 16.0, uBeat);
-    float rim = exp(-ringDist / rimThickness) * (0.65 + uBeat * 1.45);
+    float rimCatch = exp(-ringDist / mix(3.5, 8.0, facing)) * (0.18 + 0.72 * pow(facing, 2.2)) * (0.35 + 0.65 * uSoundLevel);
 
-    float outerOnly = max(0.0, dist - uRadiusPx * 0.92);
-    float ambientBloom = exp(-outerOnly / mix(65.0, 155.0, uBeat)) * (0.28 + uBeat * 0.65);
+    // Very subtle silky trail just behind the moving point light
+    float behind = mod(uOrbitAngle - angle, 6.28318530);
+    float trail = exp(-behind / 0.85) * exp(-ringDist / 9.0) * (0.28 * uSoundLevel);
 
-    float waveRadius = uRadiusPx + uShockwave * 240.0;
-    float waveDist = abs(dist - waveRadius);
-    float shockRing = exp(-waveDist / 12.0) * (1.0 - uShockwave) * 0.85 * step(uRadiusPx * 0.98, dist);
+    // Subtle smooth fade aura when high notes arrive (soft, never speaker-like)
+    float outerOnly = max(0.0, dist - uRadiusPx * 0.96);
+    float highMist = exp(-outerOnly / 140.0) * uHigh * (0.24 + 0.26 * facing);
 
-    float plasma = 0.85 + 0.15 * sin(angle * 8.0 + uTime * 3.0) * cos(angle * 5.0 - uTime * 2.0);
+    // Color blend shifts naturally as the point light moves around the sphere
+    vec3 orbTint = mix(uColor1, uColor2, 0.5 + 0.5 * sin(uOrbitAngle * 0.5 + uTime * 0.15));
+    vec3 rimCol = mix(uColor2, uColor1, facing);
+    vec3 highCol = mix(orbTint, uAccent, 0.65);
 
-    vec3 finalCol = baseGlowColor * (rim * plasma + ambientBloom + shockRing);
-    float alpha = clamp(rim + ambientBloom + shockRing, 0.0, 1.0);
+    vec3 finalCol =
+      vec3(1.0, 0.98, 0.96) * core * 1.15 +
+      mix(orbTint, vec3(1.0, 0.96, 0.94), 0.38) * nearHalo +
+      orbTint * wideSpill +
+      rimCol * (rimCatch + trail) +
+      highCol * highMist;
 
+    float alpha = clamp(core + nearHalo * 0.9 + wideSpill * 0.75 + rimCatch * 0.95 + trail + highMist, 0.0, 1.0);
     fragColor = vec4(finalCol, alpha);
   }
 `;
@@ -162,7 +188,7 @@ function compileShader(type, src) {
   return sh;
 }
 
-let program, uResLoc, uCenterLoc, uTimeLoc, uBeatLoc, uShockLoc, uRadLoc, uC1Loc, uC2Loc, uAccLoc;
+let program, uResLoc, uCenterLoc, uTimeLoc, uOrbitLoc, uSoundLoc, uHighLoc, uRadLoc, uC1Loc, uC2Loc, uAccLoc;
 if (gl) {
   program = gl.createProgram();
   gl.attachShader(program, compileShader(gl.VERTEX_SHADER, vsSource));
@@ -181,8 +207,9 @@ if (gl) {
   uResLoc = gl.getUniformLocation(program, 'uRes');
   uCenterLoc = gl.getUniformLocation(program, 'uCenter');
   uTimeLoc = gl.getUniformLocation(program, 'uTime');
-  uBeatLoc = gl.getUniformLocation(program, 'uBeat');
-  uShockLoc = gl.getUniformLocation(program, 'uShockwave');
+  uOrbitLoc = gl.getUniformLocation(program, 'uOrbitAngle');
+  uSoundLoc = gl.getUniformLocation(program, 'uSoundLevel');
+  uHighLoc = gl.getUniformLocation(program, 'uHigh');
   uRadLoc = gl.getUniformLocation(program, 'uRadiusPx');
   uC1Loc = gl.getUniformLocation(program, 'uColor1');
   uC2Loc = gl.getUniformLocation(program, 'uColor2');
@@ -193,9 +220,10 @@ let audioCtx = null;
 let analyser = null;
 let freqData = null;
 let hasLiveAudio = false;
-let beatEnergy = 0;
-let shockwaveProgress = 1.0;
-let lastBeatTime = 0;
+let soundLevel = 0.0;
+let highEnergy = 0.0;
+let orbitAngle = 1.2;
+let lastFrameSec = 0;
 
 document.getElementById('syncAudioBtn').addEventListener('click', async () => {
   const btn = document.getElementById('syncAudioBtn');
@@ -228,41 +256,53 @@ document.getElementById('syncAudioBtn').addEventListener('click', async () => {
   }
 });
 
-function computeBeat(nowSec) {
+function computeBeat(nowSec, dt) {
   if (reduceMotion) {
-    beatEnergy = isPlaying ? 0.25 : 0.12;
-    shockwaveProgress = 1.0;
+    soundLevel = isPlaying ? 0.45 : 0.15;
+    highEnergy = 0.0;
     return;
   }
 
+  let targetSound = 0.0;
+  let targetHigh = 0.0;
+  let hasSound = false;
+
   if (hasLiveAudio && analyser) {
     analyser.getByteFrequencyData(freqData);
-    let bassSum = 0;
-    for (let i = 1; i <= 6; i++) bassSum += freqData[i];
-    const bassNorm = bassSum / 6 / 255.0;
+    // Overall audible RMS across frequency bins — rotate smoothly whenever sound is present
+    let totalSum = 0;
+    const count = Math.min(freqData.length, 64);
+    for (let i = 1; i < count; i++) totalSum += freqData[i];
+    const avgNorm = totalSum / Math.max(1, count - 1) / 255.0;
 
-    if (bassNorm > 0.68 && nowSec - lastBeatTime > 0.24) {
-      beatEnergy = 1.0;
-      shockwaveProgress = 0.0;
-      lastBeatTime = nowSec;
-    } else {
-      beatEnergy = Math.max(beatEnergy * 0.88, Math.pow(bassNorm, 2.2));
+    if (avgNorm > 0.025) {
+      hasSound = true;
+      targetSound = Math.min(1.0, (avgNorm - 0.02) / 0.45);
     }
+
+    // Upper frequencies: soft fading ambient aura when highs come in (never like a speaker)
+    let highSum = 0;
+    for (let i = 18; i < count; i++) highSum += freqData[i];
+    const highNorm = highSum / Math.max(1, count - 18) / 255.0;
+    targetHigh = Math.min(1.0, Math.max(0.0, (highNorm - 0.1) / 0.5));
   } else if (isPlaying) {
-    const beatPhase = (nowSec * 1.96) % 1.0;
-    if (beatPhase < 0.08 && nowSec - lastBeatTime > 0.35) {
-      beatEnergy = 0.95;
-      shockwaveProgress = 0.0;
-      lastBeatTime = nowSec;
-    } else {
-      beatEnergy *= 0.9;
-    }
-  } else {
-    beatEnergy = 0.12 + 0.06 * Math.sin(nowSec * 1.5);
+    // When playing YouTube without tab audio capture: steady continuous orbit
+    hasSound = true;
+    targetSound = 0.72;
+    targetHigh = 0.22 * (0.5 + 0.5 * Math.sin(nowSec * 1.1));
   }
 
-  if (shockwaveProgress < 1.0) {
-    shockwaveProgress = Math.min(1.0, shockwaveProgress + 0.022);
+  // Smooth fade in when sound starts, gentle slow fade down when sound stops
+  const soundLerp = targetSound > soundLevel ? 1 - Math.exp(-dt * 5.0) : 1 - Math.exp(-dt * 1.8);
+  soundLevel += (targetSound - soundLevel) * soundLerp;
+
+  const highLerp = targetHigh > highEnergy ? 1 - Math.exp(-dt * 5.5) : 1 - Math.exp(-dt * 1.6);
+  highEnergy += (targetHigh - highEnergy) * highLerp;
+
+  // Constant calm rotation as long as sound is present; smoothly coasts to a stop on silence
+  if (hasSound || soundLevel > 0.01) {
+    const angularSpeed = soundLevel * 1.15; // steady, graceful orbit (no beat jerking)
+    orbitAngle = (orbitAngle + dt * angularSpeed) % (Math.PI * 2);
   }
 }
 
@@ -425,10 +465,12 @@ document.getElementById('scrubber').addEventListener('click', (e) => {
 
 function animate(ms) {
   const nowSec = ms * 0.001;
-  computeBeat(nowSec);
+  const dt = lastFrameSec > 0 ? Math.min(0.05, Math.max(0.001, nowSec - lastFrameSec)) : 0.016;
+  lastFrameSec = nowSec;
+  computeBeat(nowSec, dt);
 
-  const scale = reduceMotion ? 1.0 : 1.0 + beatEnergy * 0.018;
-  playerDisc.style.transform = `scale(${scale.toFixed(4)})`;
+  // Keep the circular glass sphere steady (no speaker-style pumping/scaling)
+  playerDisc.style.transform = 'none';
 
   if (gl && program) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -442,8 +484,9 @@ function animate(ms) {
     gl.uniform2f(uResLoc, canvas.width, canvas.height);
     gl.uniform2f(uCenterLoc, cx, cy);
     gl.uniform1f(uTimeLoc, nowSec);
-    gl.uniform1f(uBeatLoc, beatEnergy);
-    gl.uniform1f(uShockLoc, shockwaveProgress);
+    gl.uniform1f(uOrbitLoc, orbitAngle);
+    gl.uniform1f(uSoundLoc, soundLevel);
+    gl.uniform1f(uHighLoc, highEnergy);
     gl.uniform1f(uRadLoc, discRadiusPx);
     gl.uniform3fv(uC1Loc, activeColors.c1);
     gl.uniform3fv(uC2Loc, activeColors.c2);
