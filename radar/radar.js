@@ -964,7 +964,14 @@
         signal: scanAbortController.signal,
       });
       if (resp.status === 409) {
-        throw new Error('A scan is already running on the server — please wait for it to finish.');
+        let detail = 'A scan is already running on the server — please wait a moment and try again.';
+        try {
+          const j = await resp.json();
+          if (j?.detail) detail = j.detail;
+        } catch {
+          // ignore
+        }
+        throw new Error(detail);
       }
       if (!resp.ok) throw new Error(`API returned ${resp.status}`);
       const reader = resp.body.getReader();
@@ -1218,23 +1225,42 @@
       });
     });
 
-    // No sample data: show empty state and auto-run a fresh live scan when backend is online
+    // No sample data: load latest server results if available, otherwise run one fresh scan when backend is idle
     applyLiveFilters();
     if (defaultApi) {
+      const apiRoot = defaultApi.replace(/\/+$/, '');
       const emptyDesc = document.getElementById('empty-desc');
       const usingLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(defaultApi);
       if (emptyDesc && !usingLocal) {
         emptyDesc.textContent = `Connecting to live API (${defaultApi}) — first wake-up can take ~30–50s…`;
       }
-      fetch(`${defaultApi.replace(/\/+$/, '')}/health`)
-        .then((r) => {
-          if (r.ok) {
-            runScan();
-          } else if (emptyDesc) {
-            emptyDesc.textContent = usingLocal
-              ? `Backend at ${defaultApi} is not responding. Start hackathon-radar-api/start-api.ps1 and click "Run fresh scan".`
-              : `Live API at ${defaultApi} returned ${r.status}. Wait a moment and click "Run fresh scan".`;
+      fetch(`${apiRoot}/health`)
+        .then(async (r) => {
+          if (!r.ok) {
+            if (emptyDesc) {
+              emptyDesc.textContent = usingLocal
+                ? `Backend at ${defaultApi} is not responding. Start hackathon-radar-api/start-api.ps1 and click "Run fresh scan".`
+                : `Live API at ${defaultApi} returned ${r.status}. Wait a moment and click "Run fresh scan".`;
+            }
+            return;
           }
+          const health = await r.json().catch(() => ({}));
+          const latestResp = await fetch(`${apiRoot}/results/latest`).catch(() => null);
+          if (latestResp && latestResp.ok) {
+            const latestData = await latestResp.json().catch(() => null);
+            if (latestData && Array.isArray(latestData.events) && latestData.events.length > 0) {
+              apiData = latestData;
+              applyLiveFilters();
+              return;
+            }
+          }
+          if (health.scan_running && !health.scan_stale) {
+            if (emptyDesc) {
+              emptyDesc.textContent = `A live scan is already running on the server (${Math.round(health.scan_elapsed_seconds || 0)}s elapsed). Wait a moment and click "Run fresh scan".`;
+            }
+            return;
+          }
+          runScan();
         })
         .catch(() => {
           if (emptyDesc) {
