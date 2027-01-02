@@ -46,7 +46,10 @@
       <div class="top-bar">
         <input id="ytUrlInput" type="text" placeholder="Paste YouTube URL or Video ID..." />
         <button id="loadYtBtn" type="button" class="pill-btn">Load Song</button>
-        <button id="syncAudioBtn" type="button" class="pill-btn secondary" title="Capture browser tab audio for real bass beat detection">Sync Tab Audio</button>
+        <button id="playFirstMp3Btn" type="button" class="pill-btn secondary" title="Play 1st.mp3 (7h 56m mix) directly in Spidey Pulse">1st.mp3</button>
+        <button id="loadMp3Btn" type="button" class="pill-btn secondary" title="Load any local MP3/WAV/M4A file">Load MP3</button>
+        <button id="syncAudioBtn" type="button" class="pill-btn secondary" title="Capture browser tab audio for real bass beat detection">Sync Tab</button>
+        <input id="mp3FileInput" type="file" accept="audio/*" hidden />
       </div>
 
       <div class="player-disc" id="playerDisc">
@@ -158,6 +161,7 @@
   <div id="yt-hidden-wrap">
     <div id="ytPlayer"></div>
   </div>
+  <audio id="localAudio" preload="metadata" crossorigin="anonymous"></audio>
   <div id="pulse-toast" class="pulse-toast" hidden></div>
   <div id="explore-fade" aria-hidden="true"></div>
   <script src="./app.js"></script>

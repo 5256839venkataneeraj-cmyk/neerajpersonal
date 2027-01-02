@@ -28,12 +28,113 @@ const PLAYLIST = [
   },
 ];
 
+const DRIVE_1ST_MP3_URL =
+  'https://drive.google.com/file/d/1WevCdhQxCYOLjIcfvGD7WjrDtxn0_LJm/view?usp=drivesdk';
+const LOCAL_1ST_MP3_PATH = './media/1st.mp3';
+
 let currentIndex = 0;
 let player = null;
 let isPlaying = false;
 let isLooping = false;
+let activeSource = 'youtube'; // 'youtube' | 'audio'
 let activeColors = { ...PLAYLIST[0] };
 let toastTimer = 0;
+let mediaAudioNodeConnected = false;
+let currentObjectUrl = null;
+const localAudio = document.getElementById('localAudio');
+const playIcon = document.getElementById('playIcon');
+
+function setPlayIcon(playing) {
+  if (!playIcon) return;
+  playIcon.innerHTML = playing
+    ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
+    : '<polygon points="6 4 20 12 6 20 6 4"/>';
+}
+
+function ensureLocalAudioAnalyser() {
+  if (!localAudio || mediaAudioNodeConnected) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    const src = audioCtx.createMediaElementSource(localAudio);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    src.connect(analyser);
+    analyser.connect(audioCtx.destination);
+    freqData = new Uint8Array(analyser.frequencyBinCount);
+    mediaAudioNodeConnected = true;
+    hasLiveAudio = true;
+  } catch {
+    // Fallback gracefully to continuous orbit while playing
+  }
+}
+
+function switchToAudioSource(srcUrl, titleLabel) {
+  if (!localAudio) return;
+  if (player && typeof player.pauseVideo === 'function') {
+    try { player.pauseVideo(); } catch { /* ignore */ }
+  }
+  activeSource = 'audio';
+  activeColors = { ...PURPLE_NEON };
+  localAudio.src = srcUrl;
+  localAudio.loop = isLooping;
+  document.getElementById('trackTitle').textContent = titleLabel;
+  ensureLocalAudioAnalyser();
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  localAudio.play().then(() => {
+    isPlaying = true;
+    setPlayIcon(true);
+    document.getElementById('playFirstMp3Btn')?.classList.toggle('active', srcUrl === LOCAL_1ST_MP3_PATH);
+  }).catch(() => {
+    isPlaying = false;
+    setPlayIcon(false);
+    showToast('Click Play to start audio');
+  });
+}
+
+function formatLongTime(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+if (localAudio) {
+  localAudio.addEventListener('play', () => {
+    if (activeSource === 'audio') {
+      isPlaying = true;
+      setPlayIcon(true);
+    }
+  });
+  localAudio.addEventListener('pause', () => {
+    if (activeSource === 'audio') {
+      isPlaying = false;
+      setPlayIcon(false);
+    }
+  });
+  localAudio.addEventListener('ended', () => {
+    if (activeSource === 'audio' && !isLooping) {
+      isPlaying = false;
+      setPlayIcon(false);
+    }
+  });
+  localAudio.addEventListener('error', () => {
+    if (activeSource === 'audio' && localAudio.getAttribute('src') === LOCAL_1ST_MP3_PATH) {
+      isPlaying = false;
+      setPlayIcon(false);
+      showToast('1st.mp3 (552 MB) is too large for static hosting — click Load MP3 to pick it locally or open Drive.');
+      window.open(DRIVE_1ST_MP3_URL, '_blank', 'noopener,noreferrer');
+    }
+  });
+}
 
 const reduceMotion =
   window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -579,6 +680,16 @@ window.onYouTubeIframeAPIReady = function () {
 };
 
 document.getElementById('playPauseBtn').addEventListener('click', () => {
+  if (activeSource === 'audio' && localAudio) {
+    if (localAudio.paused) {
+      ensureLocalAudioAnalyser();
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      localAudio.play().catch(() => showToast('Could not start audio playback.'));
+    } else {
+      localAudio.pause();
+    }
+    return;
+  }
   if (!player) {
     showToast('YouTube player is still loading…');
     return;
@@ -587,6 +698,10 @@ document.getElementById('playPauseBtn').addEventListener('click', () => {
 });
 
 document.getElementById('prevBtn').addEventListener('click', () => {
+  if (activeSource === 'audio' && localAudio) {
+    localAudio.currentTime = Math.max(0, (localAudio.currentTime || 0) - 10);
+    return;
+  }
   if (!player) return;
   if (player.getCurrentTime() > 4) {
     player.seekTo(0);
@@ -597,12 +712,18 @@ document.getElementById('prevBtn').addEventListener('click', () => {
 });
 
 document.getElementById('nextBtn').addEventListener('click', () => {
+  if (activeSource === 'audio' && localAudio) {
+    const dur = localAudio.duration || 0;
+    localAudio.currentTime = dur > 0 ? Math.min(dur, (localAudio.currentTime || 0) + 10) : (localAudio.currentTime || 0) + 10;
+    return;
+  }
   currentIndex = (currentIndex + 1) % PLAYLIST.length;
   loadPreset(currentIndex);
 });
 
 document.getElementById('loopBtn').addEventListener('click', (e) => {
   isLooping = !isLooping;
+  if (localAudio) localAudio.loop = isLooping;
   e.currentTarget.classList.toggle('active-toggle', isLooping);
 });
 
@@ -612,6 +733,9 @@ document.getElementById('shuffleBtn').addEventListener('click', () => {
 });
 
 function loadPreset(idx) {
+  if (localAudio && !localAudio.paused) localAudio.pause();
+  activeSource = 'youtube';
+  document.getElementById('playFirstMp3Btn')?.classList.remove('active');
   const item = PLAYLIST[idx];
   activeColors = { ...item };
   document.getElementById('trackTitle').textContent = item.title;
@@ -625,11 +749,56 @@ function loadCustomYouTube() {
     showToast('Enter a valid YouTube link or 11-character video ID.');
     return;
   }
+  if (localAudio && !localAudio.paused) localAudio.pause();
+  activeSource = 'youtube';
+  document.getElementById('playFirstMp3Btn')?.classList.remove('active');
   const pal = generateSongPalette(vidId);
   activeColors = { ...pal };
   document.getElementById('trackTitle').textContent = 'Loading YouTube Track…';
   if (player) player.loadVideoById(vidId);
 }
+
+document.getElementById('playFirstMp3Btn')?.addEventListener('click', () => {
+  switchToAudioSource(LOCAL_1ST_MP3_PATH, '1st.mp3 • Spidey Pulse Mix');
+  showToast('Loading 1st.mp3 with real-time purple laser sync…');
+});
+
+const mp3Input = document.getElementById('mp3FileInput');
+document.getElementById('loadMp3Btn')?.addEventListener('click', () => mp3Input?.click());
+
+function handleLocalAudioFile(file) {
+  if (!file) return;
+  if (currentObjectUrl) {
+    URL.revokeObjectURL(currentObjectUrl);
+    currentObjectUrl = null;
+  }
+  currentObjectUrl = URL.createObjectURL(file);
+  const label = file.name.replace(/\.[^.]+$/, '');
+  switchToAudioSource(currentObjectUrl, `${label} • Local Audio`);
+  showToast(`Playing ${file.name}`);
+}
+
+mp3Input?.addEventListener('change', (e) => {
+  handleLocalAudioFile(e.target.files?.[0]);
+  e.target.value = '';
+});
+
+// Drag & drop any MP3/audio file straight onto the circular glass sphere
+playerDisc.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  playerDisc.classList.add('is-dragover');
+});
+playerDisc.addEventListener('dragleave', () => playerDisc.classList.remove('is-dragover'));
+playerDisc.addEventListener('drop', (e) => {
+  e.preventDefault();
+  playerDisc.classList.remove('is-dragover');
+  const file = e.dataTransfer?.files?.[0];
+  if (file && file.type.startsWith('audio/')) {
+    handleLocalAudioFile(file);
+  } else {
+    showToast('Drop an audio file (.mp3, .wav, .m4a).');
+  }
+});
 
 document.getElementById('loadYtBtn').addEventListener('click', loadCustomYouTube);
 document.getElementById('ytUrlInput').addEventListener('keydown', (e) => {
@@ -637,9 +806,14 @@ document.getElementById('ytUrlInput').addEventListener('keydown', (e) => {
 });
 
 document.getElementById('scrubber').addEventListener('click', (e) => {
-  if (!player) return;
   const rect = e.currentTarget.getBoundingClientRect();
   const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  if (activeSource === 'audio' && localAudio) {
+    const dur = localAudio.duration || 0;
+    if (dur > 0) localAudio.currentTime = pct * dur;
+    return;
+  }
+  if (!player) return;
   const dur = player.getDuration() || 0;
   player.seekTo(pct * dur, true);
 });
@@ -679,7 +853,22 @@ function animate(ms) {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
-  if (player && typeof player.getCurrentTime === 'function') {
+  if (activeSource === 'audio' && localAudio) {
+    const cur = localAudio.currentTime || 0;
+    const dur = localAudio.duration || 0;
+    if (clockMode === 'song') {
+      if (cur >= 3600) {
+        updateClockFromPair(Math.floor(cur / 3600), Math.floor((cur % 3600) / 60));
+      } else {
+        updateClockFromSeconds(cur);
+      }
+    }
+    document.getElementById('currTime').textContent = formatLongTime(cur);
+    document.getElementById('durTime').textContent = formatLongTime(dur);
+    if (dur > 0) {
+      document.getElementById('scrubberFill').style.width = `${(cur / dur) * 100}%`;
+    }
+  } else if (player && typeof player.getCurrentTime === 'function') {
     const cur = player.getCurrentTime() || 0;
     const dur = player.getDuration() || 0;
     if (clockMode === 'song') {
