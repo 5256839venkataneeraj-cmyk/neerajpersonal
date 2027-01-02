@@ -30,9 +30,19 @@ const PLAYLIST = [
 
 const DRIVE_1ST_MP3_URL =
   'https://drive.google.com/file/d/1WevCdhQxCYOLjIcfvGD7WjrDtxn0_LJm/view?usp=drivesdk';
-const LOCAL_1ST_MP3_PATH = './media/1st.mp3';
+const MIX_PARTS = [
+  { label: '1st.mp3 • Part 1 / 7', url: './media/part1.mp3' },
+  { label: '1st.mp3 • Part 2 / 7', url: './media/part2.mp3' },
+  { label: '1st.mp3 • Part 3 / 7', url: './media/part3.mp3' },
+  { label: '1st.mp3 • Part 4 / 7', url: './media/part4.mp3' },
+  { label: '1st.mp3 • Part 5 / 7', url: './media/part5.mp3' },
+  { label: '1st.mp3 • Part 6 / 7', url: './media/part6.mp3' },
+  { label: '1st.mp3 • Part 7 / 7', url: './media/part7.mp3' },
+];
 
 let currentIndex = 0;
+let currentPartIdx = 0;
+let isMixPlaylist = false;
 let player = null;
 let isPlaying = false;
 let isLooping = false;
@@ -43,6 +53,23 @@ let mediaAudioNodeConnected = false;
 let currentObjectUrl = null;
 const localAudio = document.getElementById('localAudio');
 const playIcon = document.getElementById('playIcon');
+const partsRow = document.getElementById('partsRow');
+
+function syncPartsUi() {
+  if (!partsRow) return;
+  partsRow.hidden = !isMixPlaylist;
+  partsRow.querySelectorAll('[data-part]').forEach((btn) => {
+    btn.classList.toggle('is-selected', Number(btn.getAttribute('data-part')) === currentPartIdx);
+  });
+}
+
+function playMixPart(idx) {
+  currentPartIdx = ((idx % MIX_PARTS.length) + MIX_PARTS.length) % MIX_PARTS.length;
+  isMixPlaylist = true;
+  const part = MIX_PARTS[currentPartIdx];
+  switchToAudioSource(part.url, part.label, true);
+  syncPartsUi();
+}
 
 function setPlayIcon(playing) {
   if (!playIcon) return;
@@ -71,16 +98,18 @@ function ensureLocalAudioAnalyser() {
   }
 }
 
-function switchToAudioSource(srcUrl, titleLabel) {
+function switchToAudioSource(srcUrl, titleLabel, isMix = false) {
   if (!localAudio) return;
   if (player && typeof player.pauseVideo === 'function') {
     try { player.pauseVideo(); } catch { /* ignore */ }
   }
   activeSource = 'audio';
+  isMixPlaylist = isMix;
   activeColors = { ...PURPLE_NEON };
   localAudio.src = srcUrl;
-  localAudio.loop = isLooping;
+  localAudio.loop = isMix ? false : isLooping;
   document.getElementById('trackTitle').textContent = titleLabel;
+  syncPartsUi();
   ensureLocalAudioAnalyser();
   if (audioCtx && audioCtx.state === 'suspended') {
     audioCtx.resume().catch(() => {});
@@ -88,7 +117,7 @@ function switchToAudioSource(srcUrl, titleLabel) {
   localAudio.play().then(() => {
     isPlaying = true;
     setPlayIcon(true);
-    document.getElementById('playFirstMp3Btn')?.classList.toggle('active', srcUrl === LOCAL_1ST_MP3_PATH);
+    document.getElementById('playFirstMp3Btn')?.classList.toggle('active', isMix);
   }).catch(() => {
     isPlaying = false;
     setPlayIcon(false);
@@ -121,16 +150,30 @@ if (localAudio) {
     }
   });
   localAudio.addEventListener('ended', () => {
-    if (activeSource === 'audio' && !isLooping) {
+    if (activeSource !== 'audio') return;
+    if (isMixPlaylist) {
+      if (currentPartIdx + 1 < MIX_PARTS.length) {
+        playMixPart(currentPartIdx + 1);
+        showToast(`Now playing Part ${currentPartIdx + 1} / ${MIX_PARTS.length}`);
+      } else if (isLooping) {
+        playMixPart(0);
+      } else {
+        isPlaying = false;
+        setPlayIcon(false);
+        showToast('Finished all 7 parts of 1st.mp3!');
+      }
+      return;
+    }
+    if (!isLooping) {
       isPlaying = false;
       setPlayIcon(false);
     }
   });
   localAudio.addEventListener('error', () => {
-    if (activeSource === 'audio' && localAudio.getAttribute('src') === LOCAL_1ST_MP3_PATH) {
+    if (activeSource === 'audio' && isMixPlaylist) {
       isPlaying = false;
       setPlayIcon(false);
-      showToast('1st.mp3 (552 MB) is too large for static hosting — click Load MP3 to pick it locally or open Drive.');
+      showToast('Part file not found on this host — click Load MP3 or open on Drive.');
       window.open(DRIVE_1ST_MP3_URL, '_blank', 'noopener,noreferrer');
     }
   });
@@ -699,7 +742,11 @@ document.getElementById('playPauseBtn').addEventListener('click', () => {
 
 document.getElementById('prevBtn').addEventListener('click', () => {
   if (activeSource === 'audio' && localAudio) {
-    localAudio.currentTime = Math.max(0, (localAudio.currentTime || 0) - 10);
+    if (isMixPlaylist && (localAudio.currentTime || 0) <= 5) {
+      playMixPart(currentPartIdx - 1);
+    } else {
+      localAudio.currentTime = Math.max(0, (localAudio.currentTime || 0) - 10);
+    }
     return;
   }
   if (!player) return;
@@ -713,8 +760,12 @@ document.getElementById('prevBtn').addEventListener('click', () => {
 
 document.getElementById('nextBtn').addEventListener('click', () => {
   if (activeSource === 'audio' && localAudio) {
-    const dur = localAudio.duration || 0;
-    localAudio.currentTime = dur > 0 ? Math.min(dur, (localAudio.currentTime || 0) + 10) : (localAudio.currentTime || 0) + 10;
+    if (isMixPlaylist) {
+      playMixPart(currentPartIdx + 1);
+    } else {
+      const dur = localAudio.duration || 0;
+      localAudio.currentTime = dur > 0 ? Math.min(dur, (localAudio.currentTime || 0) + 10) : (localAudio.currentTime || 0) + 10;
+    }
     return;
   }
   currentIndex = (currentIndex + 1) % PLAYLIST.length;
@@ -723,11 +774,15 @@ document.getElementById('nextBtn').addEventListener('click', () => {
 
 document.getElementById('loopBtn').addEventListener('click', (e) => {
   isLooping = !isLooping;
-  if (localAudio) localAudio.loop = isLooping;
+  if (localAudio) localAudio.loop = isMixPlaylist ? false : isLooping;
   e.currentTarget.classList.toggle('active-toggle', isLooping);
 });
 
 document.getElementById('shuffleBtn').addEventListener('click', () => {
+  if (isMixPlaylist && activeSource === 'audio') {
+    playMixPart(Math.floor(Math.random() * MIX_PARTS.length));
+    return;
+  }
   currentIndex = Math.floor(Math.random() * PLAYLIST.length);
   loadPreset(currentIndex);
 });
@@ -735,6 +790,8 @@ document.getElementById('shuffleBtn').addEventListener('click', () => {
 function loadPreset(idx) {
   if (localAudio && !localAudio.paused) localAudio.pause();
   activeSource = 'youtube';
+  isMixPlaylist = false;
+  syncPartsUi();
   document.getElementById('playFirstMp3Btn')?.classList.remove('active');
   const item = PLAYLIST[idx];
   activeColors = { ...item };
@@ -751,6 +808,8 @@ function loadCustomYouTube() {
   }
   if (localAudio && !localAudio.paused) localAudio.pause();
   activeSource = 'youtube';
+  isMixPlaylist = false;
+  syncPartsUi();
   document.getElementById('playFirstMp3Btn')?.classList.remove('active');
   const pal = generateSongPalette(vidId);
   activeColors = { ...pal };
@@ -759,8 +818,14 @@ function loadCustomYouTube() {
 }
 
 document.getElementById('playFirstMp3Btn')?.addEventListener('click', () => {
-  switchToAudioSource(LOCAL_1ST_MP3_PATH, '1st.mp3 • Spidey Pulse Mix');
-  showToast('Loading 1st.mp3 with real-time purple laser sync…');
+  playMixPart(currentPartIdx);
+  showToast(`Playing 1st.mp3 • Part ${currentPartIdx + 1} / ${MIX_PARTS.length}`);
+});
+
+partsRow?.querySelectorAll('[data-part]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    playMixPart(Number(btn.getAttribute('data-part')));
+  });
 });
 
 const mp3Input = document.getElementById('mp3FileInput');

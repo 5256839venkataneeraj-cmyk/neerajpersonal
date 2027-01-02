@@ -500,6 +500,13 @@ body {
   text-align: center;
 }
 
+.parts-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
 .pulse-toast {
   position: fixed;
   left: 50%;
